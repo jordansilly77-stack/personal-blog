@@ -41,7 +41,15 @@ def get_current_user(
             detail="Token 无效：缺少用户标识",
         )
 
-    user = db.get(User, int(user_id))
+    try:
+        user_id_int = int(user_id)
+    except (ValueError, TypeError):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token 无效：用户标识格式错误",
+        )
+
+    user = db.get(User, user_id_int)
     if user is None:
         logger.warning("Token 中的用户 ID %s 不存在", user_id)
         raise HTTPException(
@@ -69,7 +77,10 @@ def get_optional_current_user(
     user_id = payload.get("sub")
     if user_id is None:
         return None
-    return db.get(User, int(user_id))
+    try:
+        return db.get(User, int(user_id))
+    except (ValueError, TypeError):
+        return None
 
 
 def get_current_admin(current_user: User = Depends(get_current_user)) -> User:

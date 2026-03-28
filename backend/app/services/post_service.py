@@ -72,13 +72,8 @@ def create_post(db: Session, post_data: PostCreate, author: User) -> Post:
     return post
 
 
-def get_post_by_slug(db: Session, slug: str, increment_view: bool = False) -> Post:
+def get_post_by_slug(db: Session, slug: str) -> Post:
     """通过 slug 查询文章。
-
-    Args:
-        db: 数据库会话
-        slug: 文章 slug
-        increment_view: 是否增加阅读数（详情页调用时传 True）
 
     Returns:
         Post 对象
@@ -92,11 +87,14 @@ def get_post_by_slug(db: Session, slug: str, increment_view: bool = False) -> Po
             status_code=status.HTTP_404_NOT_FOUND,
             detail="文章不存在",
         )
-    if increment_view:
-        post.view_count += 1
-        db.commit()
-        db.refresh(post)
     return post
+
+
+def increment_view_count(db: Session, post: Post) -> None:
+    """增加文章阅读数并持久化。"""
+    post.view_count += 1
+    db.commit()
+    db.refresh(post)
 
 
 def get_post_by_id(db: Session, post_id: int) -> Post:

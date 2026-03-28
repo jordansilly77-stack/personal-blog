@@ -1,4 +1,9 @@
 """测试基础设施：内存数据库、依赖覆盖、测试客户端。"""
+import os
+
+# 测试前设置必要的环境变量，避免 pydantic-settings 因缺少 SECRET_KEY 而报错
+os.environ.setdefault("SECRET_KEY", "test-secret-key-for-pytest-only")
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine

@@ -269,13 +269,60 @@ class TestEdgeCases:
         resp = client.delete("/api/posts/99999", headers=auth_headers(token))
         assert resp.status_code == 404
 
-    def test_get_draft_post_publicly(self, client: TestClient):
-        """草稿文章通过 slug 直接访问应返回 200（详情接口不区分状态）。"""
+    def test_get_draft_post_publicly_returns_404(self, client: TestClient):
+        """草稿文章对未登录用户返回 404（不能暴露草稿存在）。"""
         _, token = login_user(client)
         create_post(client, token, {**VALID_POST, "status": "draft"})
-        # 草稿详情当前可以公开访问（合理设计：只有列表才过滤）
         resp = client.get("/api/posts/test-post")
+        assert resp.status_code == 404
+
+    def test_get_draft_post_by_author(self, client: TestClient):
+        """作者可以访问自己的草稿详情。"""
+        _, token = login_user(client)
+        create_post(client, token, {**VALID_POST, "status": "draft"})
+        resp = client.get("/api/posts/test-post", headers=auth_headers(token))
         assert resp.status_code == 200
+
+    def test_get_draft_post_by_other_user_returns_404(self, client: TestClient):
+        """其他用户访问草稿返回 404。"""
+        _, token1 = login_user(client)
+        other_user = {"username": "user2", "email": "user2@example.com", "password": "pass123"}
+        _, token2 = login_user(client, other_user)
+        create_post(client, token1, {**VALID_POST, "status": "draft"})
+        resp = client.get("/api/posts/test-post", headers=auth_headers(token2))
+        assert resp.status_code == 404
+
+    def test_update_post_admin_can_edit_others(self, client: TestClient, db_session):
+        """管理员可以修改其他用户的文章。"""
+        from app.models.user import User
+        from app.utils.security import hash_password
+        # 直接在数据库中创建管理员账号
+        admin = User(
+            username="admin",
+            email="admin@example.com",
+            hashed_password=hash_password("admin123"),
+            is_admin=True,
+        )
+        db_session.add(admin)
+        db_session.commit()
+
+        _, token_user = login_user(client)
+        post_id = create_post(client, token_user)["data"]["id"]
+
+        # 管理员登录
+        resp = client.post(
+            "/api/auth/login",
+            json={"email": "admin@example.com", "password": "admin123"},
+        )
+        admin_token = resp.json()["data"]["access_token"]
+
+        resp = client.put(
+            f"/api/posts/{post_id}",
+            json={"title": "管理员修改"},
+            headers=auth_headers(admin_token),
+        )
+        assert resp.status_code == 200
+        assert resp.json()["data"]["title"] == "管理员修改"
 
 
 # ── 更新文章 PUT /api/posts/{id} ──────────────────────────────────────────────

@@ -19,7 +19,7 @@ def list_posts(
     size: int = Query(10, ge=1, le=100, description="每页数量"),
     tag: str | None = Query(None, description="按标签 slug 过滤"),
     q: str | None = Query(None, description="关键词搜索"),
-    status: str = Query("published", description="状态过滤：draft/published"),
+    status: str = Query("published", description="状态过滤：draft/published", pattern="^(draft|published)$"),
     db: Session = Depends(get_db),
     current_user: User | None = Depends(get_optional_current_user),
 ):
@@ -61,9 +61,28 @@ def list_posts(
 
 
 @router.get("/{slug}", summary="文章详情")
-def get_post(slug: str, db: Session = Depends(get_db)):
-    """通过 slug 获取文章详情，自动增加阅读数。"""
-    post = post_service.get_post_by_slug(db, slug, increment_view=True)
+def get_post(
+    slug: str,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_current_user),
+):
+    """通过 slug 获取文章详情，自动增加阅读数。
+
+    草稿文章仅对作者本人和管理员可见，其他人返回 404。
+    """
+    post = post_service.get_post_by_slug(db, slug)
+
+    # 草稿权限检查
+    if post.status == "draft":
+        if current_user is None or (
+            post.author_id != current_user.id and not current_user.is_admin
+        ):
+            raise HTTPException(
+                status_code=http_status.HTTP_404_NOT_FOUND,
+                detail="文章不存在",
+            )
+
+    post_service.increment_view_count(db, post)
     return success(data=PostDetail.model_validate(post).model_dump(mode="json"))
 
 

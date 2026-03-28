@@ -6,7 +6,8 @@ class Settings(BaseSettings):
     """应用全局配置。"""
 
     DATABASE_URL: str = "sqlite:///./blog.db"
-    SECRET_KEY: str = "dev-secret-key-change-in-production"
+    # 无默认值：强制必须在 .env 中设置，缺失时启动即报错
+    SECRET_KEY: str
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     ALGORITHM: str = "HS256"
 
