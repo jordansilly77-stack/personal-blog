@@ -4,9 +4,10 @@ from fastapi import status as http_status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
+from app.models.post import Post
 from app.models.user import User
 from app.schemas.post import PostCreate, PostDetail, PostListResponse, PostSummary, PostUpdate
-from app.services import post_service
+from app.services import comment_service, post_service
 from app.utils.dependencies import get_current_user, get_optional_current_user
 from app.utils.response import success
 
@@ -115,6 +116,22 @@ def update_post(
         data=PostDetail.model_validate(updated).model_dump(mode="json"),
         message="文章更新成功",
     )
+
+
+@router.get("/{post_id}/comments", summary="文章评论列表")
+def get_post_comments(post_id: int, db: Session = Depends(get_db)):
+    """获取指定文章的所有已通过评论，返回树形结构（顶级评论包含 replies）。
+
+    草稿文章不对外暴露评论，返回 404。
+    """
+    post = db.get(Post, post_id)
+    if not post or post.status != "published":
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="文章不存在",
+        )
+    tree = comment_service.get_comments_by_post(db, post_id)
+    return success(data=tree)
 
 
 @router.delete("/{post_id}", summary="删除文章")
