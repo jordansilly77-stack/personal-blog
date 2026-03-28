@@ -20,8 +20,8 @@ const routes = [
   // ── 管理后台（需 admin） ──
   { path: '/admin',                    name: 'AdminDashboard',  component: () => import('../views/admin/Dashboard.vue'),   meta: { requiresAdmin: true } },
   { path: '/admin/posts',              name: 'AdminPostList',   component: () => import('../views/admin/PostList.vue'),    meta: { requiresAdmin: true } },
-  { path: '/admin/posts/new',          name: 'AdminPostNew',    component: () => import('../views/admin/PostEditor.vue'),  meta: { requiresAdmin: true } },
-  { path: '/admin/posts/:id/edit',     name: 'AdminPostEdit',   component: () => import('../views/admin/PostEditor.vue'),  meta: { requiresAdmin: true } },
+  { path: '/admin/posts/new',           name: 'AdminPostNew',    component: () => import('../views/admin/PostEditor.vue'),  meta: { requiresAuth: true } },
+  { path: '/admin/posts/:slug/edit',   name: 'AdminPostEdit',   component: () => import('../views/admin/PostEditor.vue'),  meta: { requiresAuth: true } },
   { path: '/admin/comments',           name: 'AdminComments',   component: () => import('../views/admin/CommentList.vue'), meta: { requiresAdmin: true } },
   { path: '/admin/tags',               name: 'AdminTags',       component: () => import('../views/admin/TagManager.vue'),  meta: { requiresAdmin: true } },
 

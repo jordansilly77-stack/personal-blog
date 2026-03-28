@@ -1,8 +1,12 @@
 <template>
   <header class="navbar">
     <div class="container nav-inner">
-      <!-- Logo -->
-      <RouterLink to="/" class="logo">✍️ 我的博客</RouterLink>
+      <!-- Brand -->
+      <RouterLink to="/" class="brand">
+        <span class="brand-label">我的</span>
+        <span class="brand-main">博客</span>
+        <span class="brand-label">空间</span>
+      </RouterLink>
 
       <!-- 主导航 -->
       <nav class="nav-links">
@@ -21,13 +25,22 @@
         <template v-if="auth.isLoggedIn">
           <div class="user-menu" @click.stop="menuOpen = !menuOpen">
             <span class="avatar">{{ auth.user?.username?.[0]?.toUpperCase() }}</span>
-            <span class="name">{{ auth.user?.username }}</span>
             <span class="caret">▾</span>
           </div>
           <div v-if="menuOpen" class="dropdown" @click="menuOpen = false">
-            <RouterLink v-if="auth.isAdmin" to="/admin" class="dropdown-item">管理后台</RouterLink>
-            <RouterLink to="/profile" class="dropdown-item">个人设置</RouterLink>
-            <button class="dropdown-item danger" @click="handleLogout">退出登录</button>
+            <RouterLink v-if="auth.isAdmin" to="/admin" class="dropdown-item">
+              <span class="di-icon">⚡</span> 管理后台
+            </RouterLink>
+            <RouterLink to="/admin/posts/new" class="dropdown-item">
+              <span class="di-icon">✍️</span> 写文章
+            </RouterLink>
+            <RouterLink to="/profile" class="dropdown-item">
+              <span class="di-icon">👤</span> 个人设置
+            </RouterLink>
+            <div class="dropdown-divider" />
+            <button class="dropdown-item danger" @click="handleLogout">
+              <span class="di-icon">⏻</span> 退出登录
+            </button>
           </div>
         </template>
         <template v-else>
@@ -38,7 +51,6 @@
     </div>
   </header>
 
-  <!-- 遮罩关闭菜单 -->
   <div v-if="menuOpen" class="menu-mask" @click="menuOpen = false" />
 </template>
 
@@ -68,62 +80,62 @@ function handleLogout() {
 <style scoped>
 .navbar {
   position: sticky; top: 0; z-index: 100;
-  background: rgba(255,255,255,.92);
-  backdrop-filter: blur(8px);
+  background: rgba(15,23,36,.96);
+  backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--color-border);
-  height: 64px;
+  height: 60px;
 }
-.nav-inner {
-  display: flex; align-items: center; gap: 1.25rem;
-  height: 100%;
-}
-.logo { font-size: 1.1rem; font-weight: 700; color: var(--color-text); text-decoration: none; white-space: nowrap; }
-.nav-links { display: flex; gap: 1.25rem; }
-.nav-links a { font-size: .9rem; color: var(--color-text-muted); text-decoration: none; }
-.nav-links a:hover, .nav-links a.router-link-active { color: var(--color-primary); }
-.search-form { flex: 1; max-width: 240px; }
+.nav-inner { display: flex; align-items: center; gap: 1.5rem; height: 100%; }
+
+.brand { display: flex; align-items: baseline; gap: .35rem; text-decoration: none; white-space: nowrap; }
+.brand-label { font-size: .6rem; font-weight: 700; color: var(--color-text-muted); letter-spacing: .18em; text-transform: uppercase; }
+.brand-main { font-family: var(--font-heading); font-size: 1.15rem; font-weight: 800; color: var(--color-primary); letter-spacing: .06em; font-style: italic; }
+
+.nav-links { display: flex; gap: 1.5rem; }
+.nav-links a { font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--color-text-muted); transition: color .2s; }
+.nav-links a:hover, .nav-links a.router-link-active { color: var(--color-text); }
+.nav-links a.router-link-exact-active { color: var(--color-primary); }
+
+.search-form { flex: 1; max-width: 200px; }
 .search-input {
-  width: 100%; padding: .4rem .75rem;
-  border: 1px solid var(--color-border); border-radius: 999px;
-  font-size: .875rem; background: #f8fafc;
+  width: 100%; padding: .38rem .75rem;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border); border-radius: 4px;
+  font-size: .8rem; color: var(--color-text);
+  transition: border-color .2s;
 }
-.search-input:focus { outline: none; border-color: var(--color-primary); background: #fff; }
+.search-input:focus { outline: none; border-color: var(--color-primary); }
+.search-input::placeholder { color: var(--color-text-muted); }
+
 .user-area { position: relative; display: flex; align-items: center; gap: .75rem; }
-.user-menu {
-  display: flex; align-items: center; gap: .4rem;
-  cursor: pointer; padding: .3rem .6rem;
-  border-radius: var(--radius); transition: background .15s;
-}
-.user-menu:hover { background: #f1f5f9; }
+.user-menu { display: flex; align-items: center; gap: .3rem; cursor: pointer; padding: .3rem .5rem; border-radius: var(--radius); transition: background .15s; }
+.user-menu:hover { background: var(--color-surface); }
 .avatar {
-  width: 2rem; height: 2rem;
-  border-radius: 50%;
-  background: var(--color-primary);
-  color: #fff;
+  width: 2rem; height: 2rem; border-radius: 50%;
+  background: var(--color-primary); color: #0F1724;
   display: flex; align-items: center; justify-content: center;
-  font-size: .875rem; font-weight: 700;
+  font-size: .8rem; font-weight: 700;
 }
-.name { font-size: .875rem; font-weight: 500; }
-.caret { font-size: .7rem; color: var(--color-text-muted); }
+.caret { font-size: .65rem; color: var(--color-text-muted); }
+
 .dropdown {
   position: absolute; top: calc(100% + .5rem); right: 0;
-  min-width: 160px;
-  background: #fff;
+  min-width: 190px;
+  background: var(--color-surface);
   border: 1px solid var(--color-border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-md);
-  overflow: hidden;
-  z-index: 200;
+  border-radius: var(--radius); box-shadow: var(--shadow-md);
+  overflow: hidden; z-index: 200;
 }
 .dropdown-item {
-  display: block; width: 100%;
-  padding: .6rem 1rem;
-  font-size: .875rem; text-align: left;
+  display: flex; align-items: center; gap: .6rem; width: 100%;
+  padding: .65rem 1rem; font-size: .85rem;
   color: var(--color-text); text-decoration: none;
-  background: none; border: none; cursor: pointer;
-  transition: background .12s;
+  background: none; border: none; cursor: pointer; transition: background .12s;
 }
-.dropdown-item:hover { background: #f8fafc; }
+.dropdown-item:hover { background: var(--color-surface-2); color: var(--color-text); }
 .dropdown-item.danger { color: var(--color-danger); }
+.di-icon { width: 1.1rem; font-size: .85rem; }
+.dropdown-divider { border: none; border-top: 1px solid var(--color-border); margin: .25rem 0; }
+
 .menu-mask { position: fixed; inset: 0; z-index: 99; }
 </style>

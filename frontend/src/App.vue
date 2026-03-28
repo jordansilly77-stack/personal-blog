@@ -8,8 +8,16 @@
 </template>
 
 <script setup>
+import { onMounted } from 'vue'
 import { RouterView } from 'vue-router'
 import Navbar from './components/Navbar.vue'
+import { useAuthStore } from './stores/auth.js'
+
+const auth = useAuthStore()
+onMounted(() => {
+  // 页面加载时刷新用户信息（含 email），确保 Profile 页展示完整
+  if (auth.isLoggedIn) auth.fetchMe()
+})
 </script>
 
 <style>

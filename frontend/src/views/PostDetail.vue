@@ -22,14 +22,14 @@
 
       <!-- 操作按钮（作者/管理员） -->
       <div v-if="canEdit" class="edit-bar">
-        <RouterLink :to="`/admin/posts/${post.id}/edit`" class="btn btn-outline btn-sm">✏️ 编辑</RouterLink>
+        <RouterLink :to="`/admin/posts/${post.slug}/edit`" class="btn btn-outline btn-sm">✏️ 编辑</RouterLink>
         <button class="btn btn-danger btn-sm" @click="showDelete = true">🗑 删除</button>
       </div>
     </article>
 
     <!-- 评论区 -->
     <section class="comments-section card">
-      <h2 class="section-title">评论 ({{ comments.length }})</h2>
+      <h2 class="section-title">评论 ({{ totalComments }})</h2>
 
       <!-- 发表评论 -->
       <div v-if="auth.isLoggedIn" class="comment-form">
@@ -60,7 +60,7 @@
           :current-user="auth.user"
           :can-reply="true"
           @reply="setReply"
-          @delete="deleteComment"
+          @delete="confirmDeleteComment"
         />
       </div>
       <EmptyState v-else icon="💬" title="还没有评论" desc="来发表第一条评论吧" />
@@ -72,6 +72,12 @@
       message="确定要删除这篇文章吗？操作不可撤销。"
       :loading="deleting"
       @confirm="deletePost"
+    />
+    <ConfirmDialog
+      v-model="showDeleteComment"
+      title="删除评论"
+      message="确定要删除这条评论吗？"
+      @confirm="doDeleteComment"
     />
   </div>
 
@@ -123,9 +129,14 @@ const posting = ref(false)
 const commentError = ref('')
 const showDelete = ref(false)
 const deleting = ref(false)
+const showDeleteComment = ref(false)
+const pendingDeleteCommentId = ref(null)
 
 const canEdit = computed(() =>
   auth.isLoggedIn && (auth.isAdmin || auth.user?.id === post.value?.author?.id)
+)
+const totalComments = computed(() =>
+  comments.value.reduce((sum, c) => sum + 1 + (c.replies?.length || 0), 0)
 )
 
 const renderedContent = computed(() => marked(post.value?.content || ''))
@@ -171,8 +182,14 @@ async function submitComment() {
   }
 }
 
-async function deleteComment(id) {
-  await commentsApi.delete(id)
+function confirmDeleteComment(id) {
+  pendingDeleteCommentId.value = id
+  showDeleteComment.value = true
+}
+
+async function doDeleteComment() {
+  await commentsApi.delete(pendingDeleteCommentId.value)
+  pendingDeleteCommentId.value = null
   const res = await postsApi.getComments(post.value.id)
   comments.value = res.data
 }

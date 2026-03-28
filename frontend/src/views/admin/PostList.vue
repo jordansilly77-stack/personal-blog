@@ -39,7 +39,7 @@
             <td>{{ post.view_count }}</td>
             <td>
               <div class="row-actions">
-                <RouterLink :to="`/admin/posts/${post.id}/edit`" class="link-sm">编辑</RouterLink>
+                <RouterLink :to="`/admin/posts/${post.slug}/edit`" class="link-sm">编辑</RouterLink>
                 <button class="link-sm danger" @click="confirmDelete(post)">删除</button>
               </div>
             </td>

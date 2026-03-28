@@ -82,11 +82,15 @@ import { RouterLink, useRoute, useRouter } from 'vue-router'
 import MarkdownEditor from '../../components/MarkdownEditor.vue'
 import { postsApi } from '../../api/posts.js'
 import { tagsApi } from '../../api/tags.js'
+import { useAuthStore } from '../../stores/auth.js'
 
 const route = useRoute()
 const router = useRouter()
+const auth = useAuthStore()
 
-const isEdit = computed(() => !!route.params.id)
+// 有 slug 路由参数时为编辑模式
+const isEdit = computed(() => !!route.params.slug)
+const postId = ref(null)  // 编辑时存储 ID，用于 PUT 请求
 const form = ref({
   title: '',
   slug: '',
@@ -102,30 +106,27 @@ const loadingPost = ref(false)
 const errorMsg = ref('')
 
 async function load() {
-  const [tagsRes] = await Promise.all([tagsApi.list()])
+  const tagsRes = await tagsApi.list()
   allTags.value = tagsRes.data
 
   if (isEdit.value) {
     loadingPost.value = true
     try {
-      // 通过文章列表找到 slug，或直接用 ID 找（API 支持 slug，先拿列表）
-      const listRes = await postsApi.list({ page: 1, size: 200, status: 'draft' })
-      const pubRes = await postsApi.list({ page: 1, size: 200 })
-      const all = [...(listRes.data?.items || []), ...(pubRes.data?.items || [])]
-      const found = all.find(p => String(p.id) === String(route.params.id))
-      if (found) {
-        const detailRes = await postsApi.get(found.slug)
-        const p = detailRes.data
-        form.value = {
-          title: p.title,
-          slug: p.slug,
-          summary: p.summary || '',
-          content: p.content,
-          cover_image: p.cover_image || '',
-          status: p.status,
-          tag_ids: p.tags?.map(t => t.id) || [],
-        }
+      // 直接用 slug 获取详情（后端已支持作者/管理员访问自己的草稿）
+      const detailRes = await postsApi.get(route.params.slug)
+      const p = detailRes.data
+      postId.value = p.id
+      form.value = {
+        title: p.title,
+        slug: p.slug,
+        summary: p.summary || '',
+        content: p.content,
+        cover_image: p.cover_image || '',
+        status: p.status,
+        tag_ids: p.tags?.map(t => t.id) || [],
       }
+    } catch (e) {
+      errorMsg.value = e.response?.data?.message || '加载文章失败'
     } finally {
       loadingPost.value = false
     }
@@ -137,7 +138,7 @@ async function handleSubmit() {
   saving.value = true
   try {
     if (isEdit.value) {
-      await postsApi.update(route.params.id, {
+      await postsApi.update(postId.value, {
         title: form.value.title,
         summary: form.value.summary,
         content: form.value.content,
@@ -148,7 +149,8 @@ async function handleSubmit() {
     } else {
       await postsApi.create(form.value)
     }
-    router.push('/admin/posts')
+    // 管理员回到文章管理列表，普通用户回首页
+    router.push(auth.isAdmin ? '/admin/posts' : '/')
   } catch (e) {
     errorMsg.value = e.response?.data?.message || '保存失败'
   } finally {
