@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.database import Base, engine
-from app.routers import auth, comments, posts
+from app.routers import auth, comments, posts, tags
 
 logging.basicConfig(
     level=logging.INFO,
@@ -55,6 +55,7 @@ async def http_exception_handler(request: Request, exc: HTTPException) -> JSONRe
 app.include_router(auth.router, prefix="/api/auth")
 app.include_router(posts.router, prefix="/api/posts")
 app.include_router(comments.router, prefix="/api/comments")
+app.include_router(tags.router, prefix="/api/tags")
 
 
 @app.get("/", summary="健康检查")
