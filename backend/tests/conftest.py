@@ -8,6 +8,8 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.main import app
 from app.models import user as _user_models  # noqa: F401 — 触发模型注册到 Base.metadata
+from app.models import post as _post_models  # noqa: F401
+from app.models import tag as _tag_models    # noqa: F401
 
 # 测试专用内存 SQLite
 # StaticPool 确保所有连接复用同一个底层 sqlite 连接
