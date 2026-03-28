@@ -13,6 +13,8 @@ logger = logging.getLogger(__name__)
 
 # tokenUrl 指向登录端点，供 Swagger UI 的 Authorize 按钮使用
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/login")
+# auto_error=False：没有 Token 时不自动报错，用于可选认证场景
+oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="/api/auth/login", auto_error=False)
 
 
 def get_current_user(
@@ -48,6 +50,26 @@ def get_current_user(
         )
 
     return user
+
+
+def get_optional_current_user(
+    token: str | None = Depends(oauth2_scheme_optional),
+    db: Session = Depends(get_db),
+) -> User | None:
+    """可选认证：有 Token 则解析用户，无 Token 则返回 None。
+
+    适用于公开接口中需要识别身份但不强制登录的场景（如文章列表）。
+    Token 格式错误仍会返回 None（不报错）。
+    """
+    if token is None:
+        return None
+    payload = decode_access_token(token)
+    if payload is None:
+        return None
+    user_id = payload.get("sub")
+    if user_id is None:
+        return None
+    return db.get(User, int(user_id))
 
 
 def get_current_admin(current_user: User = Depends(get_current_user)) -> User:

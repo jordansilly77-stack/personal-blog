@@ -1,12 +1,13 @@
 """文章路由：CRUD 操作。"""
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import status as http_status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.user import User
 from app.schemas.post import PostCreate, PostDetail, PostListResponse, PostSummary, PostUpdate
 from app.services import post_service
-from app.utils.dependencies import get_current_user
+from app.utils.dependencies import get_current_user, get_optional_current_user
 from app.utils.response import success
 
 router = APIRouter(tags=["文章"])
@@ -20,11 +21,33 @@ def list_posts(
     q: str | None = Query(None, description="关键词搜索"),
     status: str = Query("published", description="状态过滤：draft/published"),
     db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_optional_current_user),
 ):
-    """获取文章列表，支持分页、标签过滤和关键词搜索。"""
-    result = post_service.list_posts(
-        db, page=page, size=size, tag_slug=tag, keyword=q, status_filter=status
-    )
+    """获取文章列表，支持分页、标签过滤和关键词搜索。
+
+    权限规则：
+    - 未登录：只能查 published 文章（忽略 status 参数）
+    - 已登录普通用户：?status=draft 只返回自己的草稿
+    - 管理员：?status=draft 返回所有草稿
+    """
+    if status == "draft":
+        if current_user is None:
+            raise HTTPException(
+                status_code=http_status.HTTP_401_UNAUTHORIZED,
+                detail="查看草稿需要登录",
+            )
+        # 普通用户只能查自己的草稿
+        author_id = None if current_user.is_admin else current_user.id
+        result = post_service.list_posts(
+            db, page=page, size=size, tag_slug=tag, keyword=q,
+            status_filter="draft", author_id=author_id,
+        )
+    else:
+        result = post_service.list_posts(
+            db, page=page, size=size, tag_slug=tag, keyword=q,
+            status_filter="published",
+        )
+
     items = [PostSummary.model_validate(p).model_dump(mode="json") for p in result["items"]]
     return success(
         data=PostListResponse(

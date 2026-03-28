@@ -10,6 +10,7 @@ from app.main import app
 from app.models import user as _user_models  # noqa: F401 — 触发模型注册到 Base.metadata
 from app.models import post as _post_models  # noqa: F401
 from app.models import tag as _tag_models    # noqa: F401
+from app.models.tag import Tag
 
 # 测试专用内存 SQLite
 # StaticPool 确保所有连接复用同一个底层 sqlite 连接
@@ -62,6 +63,15 @@ def register_user(client: TestClient, user: dict | None = None) -> dict:
     data = user or VALID_USER
     resp = client.post("/api/auth/register", json=data)
     return resp.json()
+
+
+def create_tag_in_db(db_session, name: str, slug: str, color: str = "#6366f1") -> Tag:
+    """直接在测试数据库中创建标签（绕过 API，用于测试文章标签过滤）。"""
+    tag = Tag(name=name, slug=slug, color=color)
+    db_session.add(tag)
+    db_session.commit()
+    db_session.refresh(tag)
+    return tag
 
 
 def login_user(client: TestClient, user: dict | None = None) -> tuple[dict, str]:

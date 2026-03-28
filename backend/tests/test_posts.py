@@ -1,8 +1,9 @@
 """文章接口测试：创建、查询、更新、删除、权限控制。"""
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy.orm import Session
 
-from tests.conftest import login_user
+from tests.conftest import create_tag_in_db, login_user
 
 # ── 测试数据 ──────────────────────────────────────────────────────────────────
 
@@ -178,6 +179,103 @@ class TestListPosts:
         })
         resp = client.get("/api/posts?q=测试")
         assert resp.json()["data"]["total"] == 1
+
+    def test_list_posts_by_tag(self, client: TestClient, db_session: Session):
+        """按标签 slug 过滤文章。"""
+        _, token = login_user(client)
+        tag = create_tag_in_db(db_session, name="Python", slug="python")
+        # 带标签文章
+        create_post(client, token, {**VALID_POST, "tag_ids": [tag.id]})
+        # 无标签文章
+        create_post(client, token, {**VALID_POST, "slug": "no-tag-post", "tag_ids": []})
+        resp = client.get("/api/posts?tag=python")
+        body = resp.json()["data"]
+        assert body["total"] == 1
+        assert body["items"][0]["slug"] == VALID_POST["slug"]
+
+    def test_list_posts_draft_requires_auth(self, client: TestClient):
+        """未登录查询草稿返回 401。"""
+        resp = client.get("/api/posts?status=draft")
+        assert resp.status_code == 401
+
+    def test_list_posts_draft_own_only(self, client: TestClient):
+        """普通用户查草稿只能看到自己的。"""
+        _, token1 = login_user(client)
+        user2 = {"username": "user2", "email": "user2@example.com", "password": "pass123"}
+        _, token2 = login_user(client, user2)
+        # user1 创建草稿
+        create_post(client, token1, {**VALID_POST, "status": "draft"})
+        # user2 查草稿，不应看到 user1 的草稿
+        resp = client.get(
+            "/api/posts?status=draft",
+            headers=auth_headers(token2),
+        )
+        assert resp.json()["data"]["total"] == 0
+
+
+# ── 响应结构验证 ───────────────────────────────────────────────────────────────
+
+class TestResponseStructure:
+    """验证接口返回的数据结构完整性。"""
+
+    def test_post_detail_has_author(self, client: TestClient):
+        """文章详情包含作者嵌套对象。"""
+        _, token = login_user(client)
+        create_post(client, token)
+        data = client.get("/api/posts/test-post").json()["data"]
+        assert "author" in data
+        assert "id" in data["author"]
+        assert "username" in data["author"]
+
+    def test_post_detail_has_tags(self, client: TestClient, db_session: Session):
+        """文章详情包含标签数组。"""
+        _, token = login_user(client)
+        tag = create_tag_in_db(db_session, name="Vue", slug="vue")
+        create_post(client, token, {**VALID_POST, "tag_ids": [tag.id]})
+        data = client.get("/api/posts/test-post").json()["data"]
+        assert isinstance(data["tags"], list)
+        assert len(data["tags"]) == 1
+        assert data["tags"][0]["slug"] == "vue"
+
+    def test_post_list_item_structure(self, client: TestClient):
+        """列表接口每条记录包含必要字段（不含 content）。"""
+        _, token = login_user(client)
+        create_post(client, token)
+        item = client.get("/api/posts").json()["data"]["items"][0]
+        for field in ("id", "title", "slug", "summary", "author", "tags", "view_count", "published_at"):
+            assert field in item, f"缺少字段: {field}"
+        # 列表不应返回 content（节省带宽）
+        assert "content" not in item
+
+
+# ── 边界情况 ──────────────────────────────────────────────────────────────────
+
+class TestEdgeCases:
+    """边界情况测试。"""
+
+    def test_update_nonexistent_post(self, client: TestClient):
+        """更新不存在的文章返回 404。"""
+        _, token = login_user(client)
+        resp = client.put(
+            "/api/posts/99999",
+            json={"title": "不存在"},
+            headers=auth_headers(token),
+        )
+        assert resp.status_code == 404
+
+    def test_delete_nonexistent_post(self, client: TestClient):
+        """删除不存在的文章返回 404。"""
+        _, token = login_user(client)
+        resp = client.delete("/api/posts/99999", headers=auth_headers(token))
+        assert resp.status_code == 404
+
+    def test_get_draft_post_publicly(self, client: TestClient):
+        """草稿文章通过 slug 直接访问应返回 200（详情接口不区分状态）。"""
+        _, token = login_user(client)
+        create_post(client, token, {**VALID_POST, "status": "draft"})
+        # 草稿详情当前可以公开访问（合理设计：只有列表才过滤）
+        resp = client.get("/api/posts/test-post")
+        assert resp.status_code == 200
 
 
 # ── 更新文章 PUT /api/posts/{id} ──────────────────────────────────────────────
